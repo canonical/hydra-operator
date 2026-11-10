@@ -27,3 +27,4 @@ jobs:
       container-name: "hydra"
       use-charmcraftcache: false
       node-size: large
+      juju-channels: '["3.6/stable", "4.0/stable"]'
