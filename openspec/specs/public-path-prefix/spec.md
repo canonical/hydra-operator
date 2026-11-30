@@ -92,7 +92,7 @@ Two Hydras on the same host give their session cookies the same name. Hydra remo
 
 ### Requirement: An incorrect prefix blocks the charm
 
-Each segment of the prefix SHALL contain only letters, digits, `-` and `_`. For a prefix with another character, the charm SHALL set the status `blocked` with the message `Invalid configuration: public_path_prefix`. While the prefix is incorrect, the charm SHALL NOT send a new route and SHALL NOT write Hydra's configuration. The workload continues with its last configuration.
+Each segment of the prefix SHALL contain only letters, digits, `-` and `_`. For a prefix with another character, the charm SHALL set the status `blocked` with the message `Invalid configuration: public_path_prefix`. While the prefix is incorrect, the charm SHALL NOT send a new route, SHALL NOT write Hydra's configuration and SHALL NOT publish URLs on the relation `oauth`. The workload continues with its last configuration. While the prefix is incorrect, the action `reconcile-oauth-clients` SHALL fail with the message `Invalid configuration: public_path_prefix`.
 
 #### Scenario: A space in the prefix
 
@@ -100,3 +100,9 @@ Each segment of the prefix SHALL contain only letters, digits, `-` and `_`. For 
 - **THEN** the status of the unit is `blocked` with the message `Invalid configuration: public_path_prefix`
 - **AND** the charm does not change the route or Hydra's configuration
 
+#### Scenario: The action with an incorrect prefix
+
+- **WHEN** the option `public_path_prefix` is `s s`
+- **AND** the operator runs the action `reconcile-oauth-clients`
+- **THEN** the action fails with the message `Invalid configuration: public_path_prefix`
+- **AND** the charm does not change the URLs on the relation `oauth`
