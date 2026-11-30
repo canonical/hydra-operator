@@ -1191,6 +1191,32 @@ class TestServiceLifecycle:
         container_out = state_out.get_container(WORKLOAD_CONTAINER)
         assert container_out.service_statuses[WORKLOAD_SERVICE] == ServiceStatus.ACTIVE
 
+    def test_invalid_public_path_prefix_changes_nothing(
+        self, context: Context, state: State, tmp_path: Path
+    ) -> None:
+        """Test that the route and the config keep the last prefix while it is invalid."""
+
+        def published(state: State) -> tuple[str, str]:
+            route = next(r for r in state.relations if r.endpoint == PUBLIC_ROUTE_INTEGRATION_NAME)
+            return route.local_app_data["config"], (tmp_path / "hydra.yaml").read_text()
+
+        state = context.run(
+            context.on.config_changed(), replace(state, config={"public_path_prefix": "/sso"})
+        )
+
+        before = published(state)
+        assert '"/sso/oauth2"' in before[0]
+        config = yaml.safe_load(before[1])
+        assert config["urls"]["self"]["issuer"] == "https://example.com/sso"
+        assert config["serve"]["cookies"]["paths"]["session"] == "/sso"
+
+        state = context.run(
+            context.on.config_changed(), replace(state, config={"public_path_prefix": "s s"})
+        )
+
+        assert state.unit_status == BlockedStatus("Invalid configuration: public_path_prefix")
+        assert published(state) == before
+
     @staticmethod
     def stopped_with_a_failing_check(state: State) -> State:
         container = state.get_container(WORKLOAD_CONTAINER)

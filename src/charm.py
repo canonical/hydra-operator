@@ -891,6 +891,10 @@ class HydraCharm(CharmBase):
             event.fail("Public route is not ready. Please re-run the action once it is")
             return
 
+        if not public_path_prefix_is_valid(self):
+            event.fail("Invalid configuration: public_path_prefix")
+            return
+
         self._update_oauth_provider_info()
 
         if failed := self._reconcile_oauth_clients(force=True):

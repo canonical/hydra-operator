@@ -6,7 +6,7 @@ from dataclasses import asdict
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
-from charmlibs.interfaces.istio_ingress_route import PathModifierType
+from charmlibs.interfaces.istio_ingress_route import HTTPPathMatchType, PathModifierType
 from charms.data_platform_libs.v0.data_interfaces import DatabaseRequires
 from charms.hydra.v0.hydra_token_hook import (
     HydraHookRequirer,
@@ -370,26 +370,38 @@ class TestPublicRouteData:
         assert actual.config is not None
         rewrites = {
             route.matches[0].path.value: (
+                route.matches[0].path.type,
                 route.filters[0].urlRewrite.path.type,
                 route.filters[0].urlRewrite.path.value,
             )
             for route in actual.config.http_routes
         }
         assert rewrites == {
-            "/sso/oauth2": (PathModifierType.ReplacePrefixMatch, "/oauth2"),
+            "/sso/oauth2": (
+                HTTPPathMatchType.PathPrefix,
+                PathModifierType.ReplacePrefixMatch,
+                "/oauth2",
+            ),
             "/sso/.well-known/jwks.json": (
+                HTTPPathMatchType.Exact,
                 PathModifierType.ReplaceFullPath,
                 "/.well-known/jwks.json",
             ),
             "/sso/.well-known/openid-configuration": (
+                HTTPPathMatchType.Exact,
                 PathModifierType.ReplaceFullPath,
                 "/.well-known/openid-configuration",
             ),
             "/sso/.well-known/oauth-authorization-server": (
+                HTTPPathMatchType.Exact,
                 PathModifierType.ReplaceFullPath,
                 "/.well-known/oauth-authorization-server",
             ),
-            "/sso/userinfo": (PathModifierType.ReplaceFullPath, "/userinfo"),
+            "/sso/userinfo": (
+                HTTPPathMatchType.Exact,
+                PathModifierType.ReplaceFullPath,
+                "/userinfo",
+            ),
         }
 
     def test_load_without_external_host(self, mocked_requirer: MagicMock) -> None:

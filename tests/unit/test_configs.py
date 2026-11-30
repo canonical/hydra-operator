@@ -82,6 +82,7 @@ class TestCharmConfig:
             ({}, ""),
             ({"public_path_prefix": "sso"}, "/sso"),
             ({"public_path_prefix": "/a/b/"}, "/a/b"),
+            ({"public_path_prefix": " /sso/ "}, "/sso"),
         ],
     )
     def test_public_path_prefix(self, config: dict, expected: str) -> None:
