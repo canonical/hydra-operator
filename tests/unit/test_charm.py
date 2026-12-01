@@ -1191,6 +1191,32 @@ class TestServiceLifecycle:
         container_out = state_out.get_container(WORKLOAD_CONTAINER)
         assert container_out.service_statuses[WORKLOAD_SERVICE] == ServiceStatus.ACTIVE
 
+    def test_invalid_public_path_prefix_changes_nothing(
+        self, context: Context, state: State, tmp_path: Path
+    ) -> None:
+        """Test that the route and the config keep the last prefix while it is invalid."""
+
+        def published(state: State) -> tuple[str, str]:
+            route = next(r for r in state.relations if r.endpoint == PUBLIC_ROUTE_INTEGRATION_NAME)
+            return route.local_app_data["config"], (tmp_path / "hydra.yaml").read_text()
+
+        state = context.run(
+            context.on.config_changed(), replace(state, config={"public_path_prefix": "/sso"})
+        )
+
+        before = published(state)
+        assert '"/sso/oauth2"' in before[0]
+        config = yaml.safe_load(before[1])
+        assert config["urls"]["self"]["issuer"] == "https://example.com/sso"
+        assert config["serve"]["cookies"]["paths"]["session"] == "/sso"
+
+        state = context.run(
+            context.on.config_changed(), replace(state, config={"public_path_prefix": "s s"})
+        )
+
+        assert state.unit_status == BlockedStatus("Invalid configuration: public_path_prefix")
+        assert published(state) == before
+
     @staticmethod
     def stopped_with_a_failing_check(state: State) -> State:
         container = state.get_container(WORKLOAD_CONTAINER)
@@ -1356,6 +1382,29 @@ class TestHolisticHandler:
             "Requires a secure (HTTPS) public ingress. "
             "Either enable HTTPS on public ingress or set 'dev' config to true for local development."
         )
+
+    def test_when_public_path_prefix_invalid(
+        self,
+        context: Context,
+        public_route_relation_ready: Relation,
+        login_ui_relation_ready: Relation,
+        db_relation_ready: Relation,
+        peer_relation_ready: PeerRelation,
+    ) -> None:
+        """Test blocked status when the public path prefix is not a path."""
+        state = create_state(
+            relations=[
+                peer_relation_ready,
+                db_relation_ready,
+                public_route_relation_ready,
+                login_ui_relation_ready,
+            ],
+            config={"public_path_prefix": "s s"},
+        )
+
+        state_out = context.run(context.on.update_status(), state)
+
+        assert state_out.unit_status == BlockedStatus("Invalid configuration: public_path_prefix")
 
     def test_when_database_not_ready(
         self,
@@ -1626,3 +1675,38 @@ class TestHolisticHandler:
             context.run(context.on.update_status(), state)
 
         mocked_provider.assert_called_once()
+
+    def test_publishes_oauth_provider_info_under_public_path_prefix(
+        self,
+        context: Context,
+        public_route_relation_ready: Relation,
+        login_ui_relation_ready: Relation,
+        db_relation_ready: Relation,
+        peer_relation_ready: PeerRelation,
+        oauth_relation: Relation,
+    ) -> None:
+        """Test that the issuer and the public endpoints carry the public path prefix."""
+        state = create_state(
+            relations=[
+                peer_relation_ready,
+                db_relation_ready,
+                public_route_relation_ready,
+                login_ui_relation_ready,
+                oauth_relation,
+            ],
+            config={"public_path_prefix": "/sso"},
+        )
+
+        with (
+            patch("charm.ConfigFile.from_sources", return_value=ConfigFile("config")),
+            patch("charm.NOOP_CONDITIONS", new=[]),
+            patch("charm.WorkloadService.is_running", return_value=True),
+            patch("charm.OAuthProvider.set_provider_info_in_relation_data") as mocked_provider,
+        ):
+            context.run(context.on.update_status(), state)
+
+        assert mocked_provider.call_args.kwargs["issuer_url"] == "https://example.com/sso"
+        assert (
+            mocked_provider.call_args.kwargs["authorization_endpoint"]
+            == "https://example.com/sso/oauth2/auth"
+        )

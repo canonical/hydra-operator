@@ -789,6 +789,31 @@ class TestReconcileOauthClientsAction:
         assert "Public route is not ready" in excinfo.value.message
         mocked_cli.assert_not_called()
 
+    def test_when_public_path_prefix_invalid(
+        self,
+        context: Context,
+        mocked_cli: MagicMock,
+        peer_relation_ready: PeerRelation,
+        public_route_relation_ready: Relation,
+        oauth_relation_ready: Relation,
+    ) -> None:
+        """A blocked charm must not publish an issuer that it does not serve."""
+        state = create_state(
+            leader=True,
+            relations=[peer_relation_ready, public_route_relation_ready, oauth_relation_ready],
+            config={"public_path_prefix": "s s"},
+        )
+
+        with (
+            patch("charm.OAuthProvider.set_provider_info_in_relation_data") as mocked_provider,
+            pytest.raises(ActionFailed) as excinfo,
+        ):
+            context.run(context.on.action("reconcile-oauth-clients"), state)
+
+        assert "Invalid configuration: public_path_prefix" in excinfo.value.message
+        mocked_provider.assert_not_called()
+        mocked_cli.assert_not_called()
+
     def test_action_publishes_provider_info_before_credentials(
         self,
         context: Context,

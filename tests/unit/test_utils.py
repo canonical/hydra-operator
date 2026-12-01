@@ -1,9 +1,11 @@
 # Copyright 2026 Canonical Ltd.
 # See LICENSE file for licensing details.
 
+from unittest.mock import MagicMock
+
 import pytest
 
-from utils import is_newer_version
+from utils import is_newer_version, public_path_prefix_is_valid
 
 
 @pytest.mark.parametrize(
@@ -21,3 +23,11 @@ from utils import is_newer_version
 )
 def test_is_newer_version(version: str, than: str, expected: bool) -> None:
     assert is_newer_version(version, than) is expected
+
+
+@pytest.mark.parametrize("prefix, expected", [("", True), ("/a_1-b/c", True), ("/s s", False)])
+def test_public_path_prefix_is_valid(prefix: str, expected: bool) -> None:
+    charm = MagicMock()
+    charm.charm_config.public_path_prefix = prefix
+
+    assert public_path_prefix_is_valid(charm) is expected
