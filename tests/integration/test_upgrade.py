@@ -81,7 +81,7 @@ class TestHydraUpgrade:
         juju.deploy(
             CA_APP,
             app=self.ca_app_name,
-            channel="latest/stable",
+            channel="1/stable",
             trust=True,
         )
         juju.deploy(
