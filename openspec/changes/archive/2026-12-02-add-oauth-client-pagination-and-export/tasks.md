@@ -100,7 +100,7 @@
   success, secret exclusion, non-snapshot semantics, and required upgraded
   charm revision. Check examples against the integration tests and run the
   repository's Markdown checks on `README.md`.
-- [ ] 7.2 Record maintainer action-metadata approval and rollout/rollback
+- [x] 7.2 Record maintainer action-metadata approval and rollout/rollback
   verification in this change's `tasks.md`; archive the completed change
   through OpenSpec once implementation and verification are finished,
   producing `openspec/specs/oauth-client-listing/spec.md`. Validate the
