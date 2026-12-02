@@ -22,8 +22,9 @@ on:
 jobs:
   tests:
     name: CI
-    uses: canonical/identity-team/.github/workflows/charm-pull-request.yaml@757289bb4cb3ca639bbc49945b07749a6432c4a0 # v1.20.1
+    uses: canonical/identity-team/.github/workflows/charm-pull-request.yaml@IAM-1424-canonical-k8s  # WIP
     with:
       container-name: "hydra"
       use-charmcraftcache: false
       node-size: large
+
