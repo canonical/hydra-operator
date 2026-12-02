@@ -1,7 +1,7 @@
 # oauth-client-listing Specification
 
 ## Purpose
-TBD - created by archiving change add-oauth-client-pagination-and-export. Update Purpose after archive.
+Define backward-compatible paginated OAuth client listing, continuation tokens, complete JSON file export, secret exclusion, and explicit failure handling for the `list-oauth-clients` action.
 ## Requirements
 ### Requirement: Backward-compatible default listing
 
@@ -63,14 +63,12 @@ token, and SHALL NOT return `is-last-page`.
 
 ### Requirement: Explicit complete JSON export
 
-The action SHALL accept an optional string parameter `export`, with `json`
-as the only supported value. Omitting the parameter SHALL select inline
-listing. With `export=json`, the action SHALL retrieve every page starting
-from the first page and write a UTF-8 JSON array containing the same client
-representation as inline listing. In export mode `page-size` SHALL determine
-the fetch batch size. Successful export results SHALL contain `export-path`,
-`export-unit`, `export-container`, and `client-count`, and SHALL NOT contain
-`clients`, `next-page-token`, or `is-last-page`.
+The action SHALL accept an optional string parameter `export` (supporting only `json`;
+omitting it selects inline listing). With `export=json`, it SHALL fetch all pages from
+the first page using `page-size` as batch size and write a UTF-8 JSON array with the
+inline client representation. Results SHALL include `export-path`, `export-unit`,
+`export-container`, and `client-count`, and omit `clients`, `next-page-token`, and
+`is-last-page`.
 
 #### Scenario: Export spans multiple pages
 
@@ -109,14 +107,11 @@ the fetch batch size. Successful export results SHALL contain `export-path`,
 
 ### Requirement: Downloadable temporary export
 
-A successful export SHALL be retrievable with `juju scp` from the exact unit,
-container, and absolute path returned by the action. The file SHALL reside
-in the charm container. Each unit SHALL retain at most its latest successful
-export, with a maximum export size of 100 MiB. A later successful export
-SHALL replace the previous one; a failed export SHALL preserve it. Exports
-SHALL be documented as temporary and not guaranteed to survive unit
-replacement, and operators SHALL be told to retrieve them before exporting
-again on that unit.
+A successful export SHALL be retrievable via `juju scp` from the returned unit,
+charm container, and absolute path. Each unit SHALL retain at most its latest
+export (max 100 MiB): a new successful export replaces it, while a failed export
+preserves it. Exports SHALL be documented as temporary, non-persistent across unit
+replacement, and needing retrieval before the next export on that unit.
 
 #### Scenario: Operator retrieves an export
 
@@ -146,14 +141,12 @@ system user by default, without restricting authorized Juju retrieval.
 
 ### Requirement: Complete results or explicit failure
 
-The action SHALL fail clearly if the service is not ready, a page cannot be
-fetched or validated, pagination repeats a continuation token, or export
-creation fails. It SHALL NOT advertise an incomplete export as successful.
-Inline results SHALL be bounded to a conservative 90 KiB inline action
-result budget, including result keys and continuation metadata.
-Oversized inline results SHALL fail without truncation and
-suggest a smaller page size or `export=json`. Exports exceeding 100 MiB
-SHALL fail, remove incomplete output, and preserve the previous export.
+The action SHALL fail clearly if the service is not ready, page fetching or
+validation fails, continuation tokens repeat, or export creation fails, never
+reporting an incomplete export as successful. Inline results SHALL fit a 90 KiB
+budget (including keys and metadata) or fail without truncation, suggesting a
+smaller page size or `export=json`. Exports over 100 MiB SHALL fail cleanly and
+preserve the prior export.
 
 #### Scenario: Unit is not ready
 
