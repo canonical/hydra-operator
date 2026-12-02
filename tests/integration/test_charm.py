@@ -58,7 +58,7 @@ def test_build_and_deploy(juju: jubilant.Juju, local_charm: Path) -> None:
     )
     juju.deploy(
         CA_APP,
-        channel="latest/stable",
+        channel="1/stable",
         trust=True,
     )
     juju.deploy(
