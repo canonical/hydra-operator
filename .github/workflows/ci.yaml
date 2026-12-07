@@ -9,15 +9,9 @@ on:
      - "main"
      - "release-**"
      - "track/**"
-     paths-ignore:
-     - "terraform/**"
-     - "openspec/**"
    pull_request:
      branches:
      - "*"
-     paths-ignore:
-     - "terraform/**"
-     - "openspec/**"
 
 jobs:
   tests:
@@ -28,3 +22,4 @@ jobs:
       use-charmcraftcache: false
       node-size: large
       juju-channels: '["3.6/stable", "4.0/stable"]'
+      filters: '["**", "!openspec/**", "!terraform/**"]'
