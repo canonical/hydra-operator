@@ -279,8 +279,10 @@ def oauth_clients(juju: jubilant.Juju) -> list[dict[str, str]]:
     return json.loads(clients_json)
 
 
-PAGINATED_CLIENT_COUNT = 115
-PAGINATED_CLIENT_METADATA_SIZE = 550
+PAGINATED_CLIENT_COUNT = 5
+PAGINATED_CLIENT_METADATA_SIZE = 32
+LARGE_CLIENT_COUNT = 12
+LARGE_CLIENT_METADATA_SIZE = 9000
 
 
 @contextmanager
@@ -320,15 +322,19 @@ def registered_oauth_clients(
 
 @pytest.fixture
 def paginated_oauth_clients(juju: jubilant.Juju) -> Generator[list[str], None, None]:
-    """Register more than 100 OAuth clients and remove them after the test."""
-    with registered_oauth_clients(juju, metadata_size=32) as client_ids:
+    """Register enough OAuth clients to span multiple small pages and remove them after the test."""
+    with registered_oauth_clients(
+        juju, count=PAGINATED_CLIENT_COUNT, metadata_size=PAGINATED_CLIENT_METADATA_SIZE
+    ) as client_ids:
         yield client_ids
 
 
 @pytest.fixture
 def large_oauth_clients(juju: jubilant.Juju) -> Generator[list[str], None, None]:
     """Register a client inventory whose full JSON exceeds the inline result budget."""
-    with registered_oauth_clients(juju) as client_ids:
+    with registered_oauth_clients(
+        juju, count=LARGE_CLIENT_COUNT, metadata_size=LARGE_CLIENT_METADATA_SIZE
+    ) as client_ids:
         yield client_ids
 
 
