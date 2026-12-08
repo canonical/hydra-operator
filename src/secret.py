@@ -95,6 +95,8 @@ class HydraSecrets:
             COOKIE_SECRET: (COOKIE_SECRET_KEY, COOKIE_SECRET_LABEL),
         }[typ]
         secrets = self._secrets[secret_label] or {}
+        if key in secrets.values():
+            return
         secrets[
             f"{secret_key}-{int(datetime.now(tz=timezone.utc).timestamp())}-{len(secrets):0>3}"
         ] = key
