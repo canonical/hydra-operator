@@ -295,7 +295,11 @@ class TestHydraUpgrade:
         )
         self.integrate_dependencies(juju)
         juju.wait(
-            lambda s: s.apps[self.hydra_app_name].is_active,
+            ready=lambda s: (
+                jubilant.all_active(s, self.hydra_app_name, self.traefik_public_app_name)
+                and jubilant.all_agents_idle(s, self.hydra_app_name, self.traefik_public_app_name)
+            ),
+            error=any_error(self.hydra_app_name),
             timeout=10 * 60,
         )
 
@@ -320,7 +324,10 @@ class TestHydraUpgrade:
             )
 
         juju.wait(
-            ready=all_active(self.hydra_app_name),
+            ready=lambda s: (
+                jubilant.all_active(s, self.hydra_app_name, self.traefik_public_app_name)
+                and jubilant.all_agents_idle(s, self.hydra_app_name, self.traefik_public_app_name)
+            ),
             error=any_error(self.hydra_app_name),
             timeout=5 * 60,
         )
