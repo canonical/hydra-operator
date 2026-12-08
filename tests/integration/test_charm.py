@@ -33,7 +33,9 @@ from integration.utils import (
     and_,
     any_error,
     is_blocked,
+    is_juju_4,
     remove_integration,
+    skip_if_juju_4_action_bug,
     unit_number,
 )
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -56,7 +58,7 @@ def test_build_and_deploy(juju: jubilant.Juju, local_charm: Path) -> None:
         channel="14/stable",
         trust=True,
         # TODO: remove force=True once postgresql-k8s officially supports Juju 4.0
-        force=True,
+        force=is_juju_4(juju),
     )
     juju.deploy(
         CA_APP,
@@ -174,8 +176,7 @@ def test_internal_ingress_integration(
 
 def test_create_oauth_client_action(juju: jubilant.Juju) -> None:
     """Test creating an OAuth client via action."""
-    if juju.cli("version", include_model=False).strip().startswith("4."):
-        pytest.skip("Blocked by juju/juju#23821: array action parameters fail schema validation on Juju 4.0")
+    skip_if_juju_4_action_bug(juju)
     action = juju.run(
         f"{HYDRA_APP}/0",
         "create-oauth-client",
