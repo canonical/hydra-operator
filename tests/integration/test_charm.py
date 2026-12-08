@@ -174,6 +174,8 @@ def test_internal_ingress_integration(
 
 def test_create_oauth_client_action(juju: jubilant.Juju) -> None:
     """Test creating an OAuth client via action."""
+    if juju.cli("version", include_model=False).strip().startswith("4."):
+        pytest.skip("Blocked by juju/juju#23821: array action parameters fail schema validation on Juju 4.0")
     action = juju.run(
         f"{HYDRA_APP}/0",
         "create-oauth-client",
