@@ -8,7 +8,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
-from ops.testing import ActionFailed, Container, Context, PeerRelation, Relation
+from ops import BlockedStatus
+from ops.testing import ActionFailed, Container, Context, PeerRelation, Relation, Secret, State
 from pytest_mock import MockerFixture
 from unit.conftest import create_state
 
@@ -971,6 +972,111 @@ class TestAddSecretKeyAction:
         assert "added-secret-key-16" in config_file.content
         peer_rel = out.get_relation(peer_relation_ready.id)
         assert json.loads(peer_rel.local_app_data[SECRETS_REVISION]) == 1
+        assert any(
+            f"Successfully set the `{secret_type}` key" in log for log in context.action_logs
+        )
+        assert all("added-secret-key-16" not in log for log in context.action_logs)
+
+    def test_when_peer_integration_not_ready(
+        self,
+        context: Context,
+        hydra_secrets: list,
+        mocker: MockerFixture,
+    ) -> None:
+        mocked_add = mocker.patch("charm.HydraSecrets.add_secret_key")
+        state = create_state(leader=True, secrets=hydra_secrets, relations=[])
+        with pytest.raises(ActionFailed, match="Peer integration is not ready yet"):
+            context.run(
+                context.on.action("add-secret-key", {"type": "system", "key": "x" * 16}),
+                state,
+            )
+        mocked_add.assert_not_called()
+
+    def test_when_secrets_not_ready(
+        self,
+        context: Context,
+        peer_relation_ready: PeerRelation,
+        mocker: MockerFixture,
+    ) -> None:
+        mocked_add = mocker.patch("charm.HydraSecrets.add_secret_key")
+        state = create_state(leader=True, secrets=[], relations=[peer_relation_ready])
+        with pytest.raises(ActionFailed, match="Juju secrets are not ready yet"):
+            context.run(
+                context.on.action("add-secret-key", {"type": "system", "key": "x" * 16}),
+                state,
+            )
+        mocked_add.assert_not_called()
+
+    def test_when_key_too_short(
+        self,
+        context: Context,
+        peer_relation_ready: PeerRelation,
+        hydra_secrets: list,
+        mocker: MockerFixture,
+    ) -> None:
+        mocked_add = mocker.patch("charm.HydraSecrets.add_secret_key")
+        state = create_state(
+            leader=True,
+            secrets=hydra_secrets,
+            relations=[peer_relation_ready],
+        )
+        with pytest.raises(ActionFailed, match=">16 characters"):
+            context.run(
+                context.on.action("add-secret-key", {"type": "system", "key": "short-key"}),
+                state,
+            )
+        mocked_add.assert_not_called()
+
+    def test_duplicate_key_keeps_secret_unchanged_and_replans(
+        self,
+        context: Context,
+        peer_relation_ready: PeerRelation,
+        db_relation_ready: Relation,
+        public_route_relation_ready: Relation,
+        login_ui_relation_ready: Relation,
+        hydra_secrets: list,
+        mocker: MockerFixture,
+    ) -> None:
+        older_key = "older-secret-key-16"
+        newer_key = "newer-secret-key-16"
+        existing_content = {
+            "system-secret-0": older_key,
+            "system-secret-1": newer_key,
+        }
+        secrets = [
+            Secret(tracked_content=existing_content, owner="app", label=SYSTEM_SECRET_LABEL)
+            if s.label == SYSTEM_SECRET_LABEL
+            else s
+            for s in hydra_secrets
+        ]
+        state = create_state(
+            leader=True,
+            secrets=secrets,
+            relations=[
+                peer_relation_ready,
+                db_relation_ready,
+                public_route_relation_ready,
+                login_ui_relation_ready,
+            ],
+        )
+        mocker.patch(
+            "charm.HydraCharm.migration_needed",
+            new_callable=mocker.PropertyMock,
+            return_value=False,
+        )
+        mocked_plan = mocker.patch("charm.PebbleService.plan")
+
+        out = context.run(
+            context.on.action("add-secret-key", {"type": "system", "key": older_key}),
+            state,
+        )
+
+        mocked_plan.assert_called_once()
+        peer_rel = out.get_relation(peer_relation_ready.id)
+        assert json.loads(peer_rel.local_app_data[SECRETS_REVISION]) == 1
+        assert out.get_secret(label=SYSTEM_SECRET_LABEL).latest_content == existing_content
+        config_file = mocked_plan.call_args[0][1]
+        assert config_file.content.index(newer_key) < config_file.content.index(older_key)
 
     def test_non_leader_replans_on_peer_relation_changed(
         self,
@@ -1038,7 +1144,9 @@ class TestAddSecretKeyAction:
         )
         mocker.patch("charm.PebbleService.plan", side_effect=PebbleServiceError("boom"))
 
-        with pytest.raises(ActionFailed, match="failed to replan the workload service"):
+        with pytest.raises(
+            ActionFailed, match="failed to replan the workload service"
+        ) as exc_info:
             context.run(
                 context.on.action(
                     "add-secret-key",
@@ -1046,6 +1154,16 @@ class TestAddSecretKeyAction:
                 ),
                 state,
             )
+
+        out = exc_info.value.state
+        assert isinstance(out, State)
+        assert out.unit_status == BlockedStatus(
+            "Failed to start the service, please check the hydra container logs"
+        )
+        assert (
+            json.loads(out.get_relation(peer_relation_ready.id).local_app_data[SECRETS_REVISION])
+            == 1
+        )
 
     def test_skips_replan_and_increments_revision_when_service_not_expected(
         self,
