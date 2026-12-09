@@ -91,7 +91,7 @@ class TestHydraUpgrade:
         juju.deploy(
             TRAEFIK_CHARM,
             app=self.traefik_public_app_name,
-            channel="latest/edge",
+            channel="latest/stable",
             config={"external_hostname": PUBLIC_INGRESS_DOMAIN},
             trust=True,
         )
