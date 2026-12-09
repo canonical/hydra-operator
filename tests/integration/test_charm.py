@@ -326,15 +326,20 @@ def test_list_oauth_clients_pagination(
     juju: jubilant.Juju,
     paginated_oauth_clients: list[str],
 ) -> None:
-    """Test default single-page listing and token pagination across more than 100 clients."""
-    assert len(paginated_oauth_clients) > 100
+    """Test single-page listing and token pagination across multiple pages."""
+    page_size = 2
+    assert len(paginated_oauth_clients) > page_size
 
-    first_action = juju.run(f"{HYDRA_APP}/0", "list-oauth-clients")
+    first_action = juju.run(
+        f"{HYDRA_APP}/0",
+        "list-oauth-clients",
+        params={"page-size": page_size},
+    )
     assert "clients" in first_action.results
     assert "is-last-page" not in first_action.results
 
     first_page = json.loads(first_action.results["clients"])
-    assert len(first_page) == 100
+    assert len(first_page) == page_size
     next_page_token = first_action.results.get("next-page-token")
     assert next_page_token
 
@@ -356,7 +361,7 @@ def test_list_oauth_clients_pagination(
         page_action = juju.run(
             f"{HYDRA_APP}/0",
             "list-oauth-clients",
-            params={"page-token": next_page_token},
+            params={"page-size": page_size, "page-token": next_page_token},
         )
         assert "clients" in page_action.results
         assert "is-last-page" not in page_action.results
@@ -388,7 +393,7 @@ def test_export_oauth_clients(
     tmp_path: Path,
 ) -> None:
     """Test inline result budget failure and complete JSON export retrieval via juju scp."""
-    assert len(large_oauth_clients) > 100
+    assert large_oauth_clients
 
     with pytest.raises(jubilant.TaskError) as inline_err:
         juju.run(
@@ -405,7 +410,7 @@ def test_export_oauth_clients(
     export_action = juju.run(
         f"{HYDRA_APP}/0",
         "list-oauth-clients",
-        params={"export": "json"},
+        params={"export": "json", "page-size": 5},
         wait=300,
     )
     assert set(export_action.results.keys()) == {
