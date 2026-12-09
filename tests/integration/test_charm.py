@@ -607,7 +607,10 @@ def test_remove_integration(
 
     with remove_integration(juju, remote_app_name, integration_name):
         juju.wait(
-            ready=is_status(HYDRA_APP),
+            ready=and_(
+                is_status(HYDRA_APP),
+                lambda s: jubilant.all_agents_idle(s, HYDRA_APP, remote_app_name),
+            ),
             error=any_error(HYDRA_APP),
             timeout=10 * 60,
         )
