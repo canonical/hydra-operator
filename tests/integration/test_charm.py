@@ -33,7 +33,9 @@ from integration.utils import (
     and_,
     any_error,
     is_blocked,
+    is_juju_4,
     remove_integration,
+    skip_if_juju_4_action_bug,
     unit_number,
 )
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -55,6 +57,8 @@ def test_build_and_deploy(juju: jubilant.Juju, local_charm: Path) -> None:
         DB_APP,
         channel="14/stable",
         trust=True,
+        # TODO: remove force=True once postgresql-k8s officially supports Juju 4.0
+        force=is_juju_4(juju),
     )
     juju.deploy(
         CA_APP,
@@ -64,7 +68,7 @@ def test_build_and_deploy(juju: jubilant.Juju, local_charm: Path) -> None:
     juju.deploy(
         TRAEFIK_CHARM,
         app=TRAEFIK_PUBLIC_APP,
-        channel="latest/edge",
+        channel="latest/stable",
         config={"external_hostname": PUBLIC_INGRESS_DOMAIN},
         trust=True,
     )
@@ -172,6 +176,7 @@ def test_internal_ingress_integration(
 
 def test_create_oauth_client_action(juju: jubilant.Juju) -> None:
     """Test creating an OAuth client via action."""
+    skip_if_juju_4_action_bug(juju)
     action = juju.run(
         f"{HYDRA_APP}/0",
         "create-oauth-client",
@@ -602,7 +607,10 @@ def test_remove_integration(
 
     with remove_integration(juju, remote_app_name, integration_name):
         juju.wait(
-            ready=is_status(HYDRA_APP),
+            ready=and_(
+                is_status(HYDRA_APP),
+                lambda s: jubilant.all_agents_idle(s, HYDRA_APP, remote_app_name),
+            ),
             error=any_error(HYDRA_APP),
             timeout=10 * 60,
         )

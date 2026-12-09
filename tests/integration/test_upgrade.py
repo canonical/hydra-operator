@@ -23,11 +23,13 @@ from integration.constants import (
 )
 from integration.utils import (
     all_active,
+    all_active_and_idle,
     all_blocked,
     all_maintenance,
     all_waiting,
     any_error,
     get_unit_address,
+    is_juju_4,
     or_,
 )
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -77,6 +79,8 @@ class TestHydraUpgrade:
             app=self.postgresql_app_name,
             channel="14/stable",
             trust=True,
+            # TODO: remove force=True once postgresql-k8s officially supports Juju 4.0
+            force=is_juju_4(juju),
         )
         juju.deploy(
             CA_APP,
@@ -87,7 +91,7 @@ class TestHydraUpgrade:
         juju.deploy(
             TRAEFIK_CHARM,
             app=self.traefik_public_app_name,
-            channel="latest/edge",
+            channel="latest/stable",
             config={"external_hostname": PUBLIC_INGRESS_DOMAIN},
             trust=True,
         )
@@ -293,13 +297,14 @@ class TestHydraUpgrade:
         )
         self.integrate_dependencies(juju)
         juju.wait(
-            lambda s: s.apps[self.hydra_app_name].is_active,
+            ready=all_active_and_idle(self.hydra_app_name, self.traefik_public_app_name),
+            error=any_error(self.hydra_app_name),
             timeout=10 * 60,
         )
 
         for secret in secrets["cookie"]:
             juju.run(
-                f"{self.hydra_app_name}/0",
+                f"{self.hydra_app_name}/leader",
                 "add-secret-key",
                 params={
                     "type": "cookie",
@@ -309,7 +314,7 @@ class TestHydraUpgrade:
 
         for secret in secrets["system"]:
             juju.run(
-                f"{self.hydra_app_name}/0",
+                f"{self.hydra_app_name}/leader",
                 "add-secret-key",
                 params={
                     "type": "system",
@@ -318,7 +323,7 @@ class TestHydraUpgrade:
             )
 
         juju.wait(
-            ready=all_active(self.hydra_app_name),
+            ready=all_active_and_idle(self.hydra_app_name, self.traefik_public_app_name),
             error=any_error(self.hydra_app_name),
             timeout=5 * 60,
         )

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import Callable, Iterator
 
 import jubilant
+import pytest
 import yaml
 from integration.constants import HYDRA_APP
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -124,6 +125,25 @@ def remove_integration(
 
 def all_active(*apps: str) -> StatusPredicate:
     return lambda status: jubilant.all_active(status, *apps)
+
+
+def all_active_and_idle(*apps: str) -> StatusPredicate:
+    return lambda status: (
+        jubilant.all_active(status, *apps) and jubilant.all_agents_idle(status, *apps)
+    )
+
+
+def is_juju_4(juju: jubilant.Juju) -> bool:
+    """Return True if the Juju model/controller version is 4.x."""
+    return juju.status().model.version.startswith("4.")
+
+
+def skip_if_juju_4_action_bug(juju: jubilant.Juju) -> None:
+    """Skip tests blocked by juju/juju#23821 on Juju 4.0."""
+    if is_juju_4(juju):
+        pytest.skip(
+            "Blocked by juju/juju#23821: array action parameters fail schema validation on Juju 4.0"
+        )
 
 
 def all_blocked(*apps: str) -> StatusPredicate:

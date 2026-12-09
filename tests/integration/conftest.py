@@ -29,6 +29,7 @@ from integration.utils import (
     get_integration_data,
     get_unit_address,
     juju_model_factory,
+    skip_if_juju_4_action_bug,
 )
 from jwt import PyJWKClient
 
@@ -274,6 +275,7 @@ def migration_key(juju: jubilant.Juju) -> str:
 
 @pytest.fixture
 def oauth_clients(juju: jubilant.Juju) -> list[dict[str, str]]:
+    skip_if_juju_4_action_bug(juju)
     action = juju.run(f"{HYDRA_APP}/0", "list-oauth-clients")
     clients_json = action.results["clients"]
     return json.loads(clients_json)
@@ -293,6 +295,7 @@ def registered_oauth_clients(
     app_name: str = HYDRA_APP,
 ) -> Generator[list[str], None, None]:
     """Register a batch of OAuth clients and delete them on exit."""
+    skip_if_juju_4_action_bug(juju)
     created_client_ids: list[str] = []
     payload = "x" * metadata_size
     try:
