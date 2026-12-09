@@ -31,6 +31,7 @@ ALLOWED_SECRET_TYPES = [SYSTEM_SECRET, COOKIE_SECRET]
 MIGRATION_VERSION_KEY_PREFIX = "migration_version_"
 PEER_INTEGRATION_SYSTEM_SECRET_KEYS = "system_keys"
 PEER_INTEGRATION_COOKIE_SECRET_KEYS = "cookie_keys"
+SECRETS_REVISION = "secrets_revision"
 
 # Application constants
 HYDRA_SERVICE_COMMAND = "hydra serve all"

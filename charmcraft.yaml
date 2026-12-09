@@ -305,7 +305,7 @@ actions:
         type: string
         enumerate: [system, cookie]
   add-secret-key:
-    description: Adds a new secret key used by hydra to encrypt sensitive data
+    description: Adds a new secret key used by hydra to encrypt sensitive data. Must be run on the leader unit.
     params:
       type:
         description: The type of secret to fetch, allowed values are ["system", "cookie"]

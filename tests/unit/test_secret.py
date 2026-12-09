@@ -156,3 +156,12 @@ class TestHydraSecrets:
         assert label == SYSTEM_SECRET_LABEL
         assert len(content) == 1
         assert list(content.values())[0] == "new_key"
+
+    def test_add_secret_key_skips_duplicate(
+        self, hydra_secrets: HydraSecrets, mock_secrets: MagicMock
+    ) -> None:
+        mock_secrets.__getitem__.return_value = {"system-secret-0": "existing_key"}
+
+        hydra_secrets.add_secret_key(SYSTEM_SECRET, "existing_key")
+
+        mock_secrets.__setitem__.assert_not_called()

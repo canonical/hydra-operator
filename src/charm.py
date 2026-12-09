@@ -68,6 +68,7 @@ from constants import (
     PEER_INTEGRATION_NAME,
     PROMETHEUS_SCRAPE_INTEGRATION_NAME,
     PUBLIC_ROUTE_INTEGRATION_NAME,
+    SECRETS_REVISION,
     SYSTEM_SECRET,
     TEMPO_TRACING_INTEGRATION_NAME,
     WORKLOAD_CONTAINER,
@@ -655,6 +656,15 @@ class HydraCharm(CharmBase):
         if self.migration_needed:
             return
 
+        if not self._replan_workload():
+            return
+
+        self._update_oauth_provider_info()
+        self._oauth_reconciler.garbage_collect()
+        self._reconcile_oauth_clients()
+
+    def _replan_workload(self) -> bool:
+        """Render Hydra config and replan the Pebble service, setting `_plan_failed` on error."""
         config_file = ConfigFile.from_sources(
             self.hydra_secrets,
             self.charm_config,
@@ -669,11 +679,8 @@ class HydraCharm(CharmBase):
         except PebbleServiceError as e:
             logger.error(f"Failed to start the service, please check the container logs: {e}")
             self._plan_failed = True
-            return
-
-        self._update_oauth_provider_info()
-        self._oauth_reconciler.garbage_collect()
-        self._reconcile_oauth_clients()
+            return False
+        return True
 
     def _on_pebble_check_failed(self, event: PebbleCheckFailedEvent) -> None:
         if event.info.name == PEBBLE_READY_CHECK_NAME:
@@ -961,6 +968,10 @@ class HydraCharm(CharmBase):
         event.set_results({event.params["type"]: json.dumps(keys)})
 
     def _on_add_secret_key_action(self, event: ActionEvent) -> None:
+        if not self.unit.is_leader():
+            event.fail("This action must be run from the leader unit")
+            return
+
         if not peer_integration_exists(self):
             event.fail("Peer integration is not ready yet")
             return
@@ -978,6 +989,22 @@ class HydraCharm(CharmBase):
             return
 
         self.hydra_secrets.add_secret_key(event.params["type"], event.params["key"])
+        rev = self.peer_data[SECRETS_REVISION]
+        self.peer_data[SECRETS_REVISION] = (rev if type(rev) is int else 0) + 1
+
+        if not self._service_is_expected():
+            event.log(
+                f"Stored the `{event.params['type']}` key, "
+                "but the service is not ready to replan yet"
+            )
+            return
+
+        if not self._replan_workload():
+            event.fail(
+                f"Stored the `{event.params['type']}` key, "
+                "but failed to replan the workload service"
+            )
+            return
 
         event.log(f"Successfully set the `{event.params['type']}` key")
 
