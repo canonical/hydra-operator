@@ -11,5 +11,5 @@ permissions:
 
 jobs:
   archive:
-    uses: canonical/identity-team/.github/workflows/_openspec-archive.yaml@757289bb4cb3ca639bbc49945b07749a6432c4a0 # v1.20.1
+    uses: canonical/identity-team/.github/workflows/_openspec-archive.yaml@4d022e894bfadee17a1ffe3baef6b9ca5cbb851b # v1.24.0
     secrets: inherit
