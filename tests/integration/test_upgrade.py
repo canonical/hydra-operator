@@ -14,6 +14,7 @@ from integration.constants import (
     DB_APP,
     HYDRA_APP,
     HYDRA_IMAGE,
+    ISTIO_BASE,
     ISTIO_CHANNEL,
     ISTIO_CHARM,
     ISTIO_INGRESS_CHARM,
@@ -92,6 +93,7 @@ class TestHydraUpgrade:
             juju.deploy(
                 ISTIO_CHARM,
                 channel=ISTIO_CHANNEL,
+                base=ISTIO_BASE,
                 trust=True,
             )
         # The gateways need the CRDs that the control plane installs.
@@ -101,12 +103,14 @@ class TestHydraUpgrade:
             ISTIO_INGRESS_CHARM,
             app=self.istio_public_app_name,
             channel=ISTIO_CHANNEL,
+            base=ISTIO_BASE,
             trust=True,
         )
         juju.deploy(
             ISTIO_INGRESS_CHARM,
             app=self.istio_admin_app_name,
             channel=ISTIO_CHANNEL,
+            base=ISTIO_BASE,
             trust=True,
         )
         juju.deploy(
