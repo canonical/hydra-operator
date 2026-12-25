@@ -35,6 +35,10 @@ class CharmConfig:
         """Check whether relation endpoints should route through ingress."""
         return bool(self["use_ingress_for_relations"])
 
+    @property
+    def rotation_grace_period_is_valid(self) -> bool:
+        return 0 <= self._config["refresh_token_rotation_grace_period"] <= 300
+
     def __getitem__(self, key: str) -> Any:
         return self._config.get(key)
 
@@ -76,6 +80,9 @@ class CharmConfig:
             "log_level": self._config["log_level"],
             "access_token_strategy": "jwt" if self._config["jwt_access_tokens"] else "opaque",
         }
+
+        if seconds := self._config.get("refresh_token_rotation_grace_period"):
+            config["rotation_grace_period"] = f"{seconds}s"
 
         return config
 

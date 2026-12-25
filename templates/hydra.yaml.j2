@@ -28,6 +28,11 @@ serve:
 
 oauth2:
   expose_internal_errors: false
+  {%- if rotation_grace_period %}
+  grant:
+    refresh_token:
+      rotation_grace_period: {{ rotation_grace_period }}
+  {%- endif %}
   {%- if token_hook_url %}
   token_hook:
     url: {{ token_hook_url }}

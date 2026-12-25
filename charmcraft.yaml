@@ -92,6 +92,12 @@ config:
         Available values are: panic, fatal, error, warn, info, debug, and trace.
       type: string
       default: "info"
+    refresh_token_rotation_grace_period:
+      description: |
+        Seconds during which Hydra accepts a rotated refresh token again, for all clients.
+        Set a value from 0 to 300. The default of 0 rejects reuse immediately.
+      type: int
+      default: 0
     jwt_access_tokens:
       description:
         Issue JWT access tokens, defaults to True. If set to False, access tokens will be opaque.

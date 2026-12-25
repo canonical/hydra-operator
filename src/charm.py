@@ -665,6 +665,9 @@ class HydraCharm(CharmBase):
 
     def _replan_workload(self) -> bool:
         """Render Hydra config and replan the Pebble service, setting `_plan_failed` on error."""
+        if not self.charm_config.rotation_grace_period_is_valid:
+            return False
+
         config_file = ConfigFile.from_sources(
             self.hydra_secrets,
             self.charm_config,
@@ -692,6 +695,11 @@ class HydraCharm(CharmBase):
         self._holistic_handler(event)
 
     def _on_collect_status(self, event: CollectStatusEvent) -> None:  # noqa: C901
+        if not self.charm_config.rotation_grace_period_is_valid:
+            event.add_status(
+                BlockedStatus("refresh_token_rotation_grace_period must be 0 to 300 seconds")
+            )
+
         if not (can_connect := container_connectivity(self)):
             event.add_status(WaitingStatus("Container is not connected yet"))
 

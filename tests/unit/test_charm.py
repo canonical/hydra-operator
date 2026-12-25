@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, PropertyMock, call, patch
 
 import pytest
+import yaml
 from charmlibs.interfaces.oauth import OAuthProvider
 from charms.hydra.v0.hydra_token_hook import HydraHookRequirer
 from ops import ActiveStatus, BlockedStatus, WaitingStatus
@@ -112,6 +113,44 @@ class TestConfigChangeEvent:
         context.run(context.on.config_changed(), state)
 
         mocked_holistic_handler.assert_called_once()
+
+    @pytest.mark.parametrize("seconds", [None, 30, 300, -1, 301])
+    def test_refresh_token_rotation_grace_period(
+        self,
+        seconds: int | None,
+        context: Context,
+        container: Container,
+        db_relation_ready: Relation,
+        peer_relation_ready: PeerRelation,
+        public_route_relation_ready: Relation,
+        login_ui_relation_ready: Relation,
+        hydra_secrets: list[Secret],
+    ) -> None:
+        state = create_state(
+            config={} if seconds is None else {"refresh_token_rotation_grace_period": seconds},
+            containers=[container],
+            relations=[
+                db_relation_ready,
+                peer_relation_ready,
+                public_route_relation_ready,
+                login_ui_relation_ready,
+            ],
+            secrets=hydra_secrets,
+        )
+        with patch("charm.PebbleService.plan") as plan:
+            result = context.run(context.on.config_changed(), state)
+
+        if seconds in (-1, 301):
+            assert result.unit_status == BlockedStatus(
+                "refresh_token_rotation_grace_period must be 0 to 300 seconds"
+            )
+            plan.assert_not_called()
+        else:
+            oauth2 = yaml.safe_load(str(plan.call_args.args[1]))["oauth2"]
+            if seconds is None:
+                assert "grant" not in oauth2
+            else:
+                assert oauth2["grant"]["refresh_token"]["rotation_grace_period"] == f"{seconds}s"
 
     def test_when_config_changed_updates_hydra_endpoints(
         self,
