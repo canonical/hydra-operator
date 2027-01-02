@@ -44,7 +44,7 @@ integration = [
     "pytest",
     "requests",
     "tenacity",
-    "PyJWT==2.15.1",
+    "PyJWT==2.16.0",
     "cryptography",
 ]
 dev = [
